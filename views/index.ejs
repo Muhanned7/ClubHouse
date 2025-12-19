@@ -1,0 +1,104 @@
+<div class="feed-container">
+    <% if (user != null) { %> 
+        <div class="feed-header">
+            <h2>Recent Messages</h2>
+            <a href="/new_message" class="btn-primary">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                Create New
+            </a>
+        </div>
+
+        <div class="message-grid" id="message-grid">
+            <% messages.forEach(message => { %>
+                <div class="message-card">
+                    <div class="card-body">
+                        <p><%= message.notes %></p>
+                    </div>
+                    <div class="card-footer">
+                        <div class="user-badge">
+                            <div class="avatar"><%= (message.username || 'U').charAt(0).toUpperCase() %></div>
+                            <span class="username">@<%= message.username || 'anonymous' %></span>
+                        </div>
+                        <span class="timestamp">
+                            <%= message.createdat ? new Date(message.createdat).toLocaleDateString() : 'Just now' %>
+                        </span>
+                    </div>
+                </div>
+            <% }); %>
+        </div>
+
+        <div id="scroll-loading" style="display: none; text-align: center; padding: 20px; color: #6b7280;">
+            <p>Loading more messages...</p>
+        </div>
+
+    <% } else { %>
+        <div class="hero-section">
+            <h1>Welcome to the ClubHouse</h1>
+            <p>A private space to share thoughts. Sign in to see who's talking.</p>
+            <a href="/signin" class="btn-primary btn-large">Join the Conversation</a>
+        </div>
+    <% } %>
+</div>
+
+<script>
+    // Start offset at the number of messages already rendered by EJS
+    let currentOffset = <%= messages ? messages.length : 0 %>;
+    let isLoading = false;
+    let hasMore = true; // To stop requests if the DB is empty
+
+    window.addEventListener('scroll', () => {
+        // If we are within 200px of the bottom of the page
+        if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 200) {
+            if (!isLoading && hasMore) {
+                fetchNextBatch();
+            }
+        }
+    });
+
+    async function fetchNextBatch() {
+        isLoading = true;
+        document.getElementById('scroll-loading').style.display = 'block';
+
+        try {
+            // Adjust the limit (10) as you prefer
+            const response = await fetch(`/api/messages?limit=10&offset=${currentOffset}`);
+            const data = await response.json();
+
+            if (data.length === 0) {
+                hasMore = false;
+                document.getElementById('scroll-loading').innerHTML = "<p>No more messages to show.</p>";
+            } else {
+                const grid = document.getElementById('message-grid');
+                
+                data.forEach(msg => {
+                    const date = msg.createdat ? new Date(msg.createdat).toLocaleDateString() : 'Just now';
+                    const initial = (msg.username || 'U').charAt(0).toUpperCase();
+                    
+                    // Create the HTML for the new card exactly matching your EJS structure
+                    const card = document.createElement('div');
+                    card.className = 'message-card';
+                    card.innerHTML = `
+                        <div class="card-body">
+                            <p>${msg.notes}</p>
+                        </div>
+                        <div class="card-footer">
+                            <div class="user-badge">
+                                <div class="avatar">${initial}</div>
+                                <span class="username">@${msg.username || 'anonymous'}</span>
+                            </div>
+                            <span class="timestamp">${date}</span>
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                });
+
+                currentOffset += data.length;
+                document.getElementById('scroll-loading').style.display = 'none';
+            }
+        } catch (err) {
+            console.error("Error fetching messages:", err);
+        } finally {
+            isLoading = false;
+        }
+    }
+</script>
